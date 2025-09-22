@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Car Racing Game</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #000;
+        }
+        canvas {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+            }
+        }
+    </script>
+    <script type="module">
+        import * as THREE from 'three';
+
+        // Scene, Camera, and Renderer
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xa0e0ff); // Lighter sky blue
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+
+        const directionalLight = new THREE.DirectionalLight(0xffffff, 1.2);
+        directionalLight.position.set(100, 100, 50);
+        directionalLight.castShadow = true;
+        directionalLight.shadow.mapSize.width = 2048;
+        directionalLight.shadow.mapSize.height = 2048;
+        scene.add(directionalLight);
+
+        // Ground
+        const groundGeometry = new THREE.PlaneGeometry(500, 500);
+        const groundMaterial = new THREE.MeshStandardMaterial({ color: 0x66bb66 }); // Brighter green
+        const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // Racetrack
+        const trackGroup = new THREE.Group();
+        const trackMaterial = new THREE.MeshStandardMaterial({ color: 0x444444 });
+
+        // Main track pieces
+        const straightGeo = new THREE.BoxGeometry(50, 0.2, 200);
+        const straight1 = new THREE.Mesh(straightGeo, trackMaterial);
+        straight1.position.set(-50, 0.1, 0);
+        straight1.receiveShadow = true;
+        trackGroup.add(straight1);
+
+        const straight2 = new THREE.Mesh(straightGeo, trackMaterial);
+        straight2.position.set(50, 0.1, 0);
+        straight2.receiveShadow = true;
+        trackGroup.add(straight2);
+
+        const turnGeo = new THREE.CylinderGeometry(35, 35, 0.2, 64, 1, false, 0, Math.PI);
+        const turn1 = new THREE.Mesh(turnGeo, trackMaterial);
+        turn1.position.set(0, 0.1, -100);
+        turn1.rotation.y = Math.PI / 2;
+        turn1.receiveShadow = true;
+        trackGroup.add(turn1);
+
+        const turn2 = new THREE.Mesh(turnGeo, trackMaterial);
+        turn2.position.set(0, 0.1, 100);
+        turn2.rotation.y = -Math.PI / 2;
+        turn2.receiveShadow = true;
+        trackGroup.add(turn2);
+
+        // Centerline
+        const dashGroup = new THREE.Group();
+        const dashGeo = new THREE.BoxGeometry(0.5, 0.1, 5);
+        const dashMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+        for (let i = -95; i < 100; i += 10) {
+            const dash1 = new THREE.Mesh(dashGeo, dashMat);
+            dash1.position.set(-50, 0.15, i);
+            dashGroup.add(dash1);
+
+            const dash2 = new THREE.Mesh(dashGeo, dashMat);
+            dash2.position.set(50, 0.15, i);
+            dashGroup.add(dash2);
+        }
+        trackGroup.add(dashGroup);
+
+        // Guardrails
+        const guardrailGroup = new THREE.Group();
+        const railGeo = new THREE.BoxGeometry(1, 1, 200);
+        const railMatRed = new THREE.MeshStandardMaterial({ color: 0xff0000 });
+        const railMatWhite = new THREE.MeshStandardMaterial({ color: 0xffffff });
+
+        // Straights
+        const railPositions = [ -76, -24, 24, 76 ];
+        railPositions.forEach(pos => {
+            const rail = new THREE.Mesh(railGeo, pos % 2 === 0 ? railMatRed: railMatWhite);
+            rail.position.set(pos, 0.5, 0);
+            rail.receiveShadow = true;
+            rail.castShadow = true;
+            guardrailGroup.add(rail);
+        });
+
+        // Turns
+        const turnRailGeo = new THREE.TorusGeometry(55, 0.5, 16, 100, Math.PI);
+        const turnRail1 = new THREE.Mesh(turnRailGeo, railMatRed);
+        turnRail1.position.set(0, 0.5, -100);
+        turnRail1.rotation.x = -Math.PI / 2;
+        guardrailGroup.add(turnRail1);
+
+        const turnRail2 = new THREE.Mesh(turnRailGeo, railMatWhite);
+        turnRail2.position.set(0, 0.5, 100);
+        turnRail2.rotation.x = -Math.PI / 2;
+        turnRail2.rotation.y = Math.PI;
+        guardrailGroup.add(turnRail2);
+
+        const innerTurnRailGeo = new THREE.TorusGeometry(15, 0.5, 16, 100, Math.PI);
+        const innerTurnRail1 = new THREE.Mesh(innerTurnRailGeo, railMatWhite);
+        innerTurnRail1.position.set(0, 0.5, -100);
+        innerTurnRail1.rotation.x = -Math.PI / 2;
+        guardrailGroup.add(innerTurnRail1);
+
+        const innerTurnRail2 = new THREE.Mesh(innerTurnRailGeo, railMatRed);
+        innerTurnRail2.position.set(0, 0.5, 100);
+        innerTurnRail2.rotation.x = -Math.PI / 2;
+        innerTurnRail2.rotation.y = Math.PI;
+        guardrailGroup.add(innerTurnRail2);
+
+        trackGroup.add(guardrailGroup);
+        scene.add(trackGroup);
+
+        // Scenery - Trees
+        function createTree(x, z) {
+            const tree = new THREE.Group();
+
+            const trunk = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.5, 0.5, 2, 8),
+                new THREE.MeshStandardMaterial({ color: 0x8B4513 }) // Brown
+            );
+            trunk.position.y = 1;
+            trunk.castShadow = true;
+            tree.add(trunk);
+
+            const leaves = new THREE.Mesh(
+                new THREE.ConeGeometry(2, 4, 8),
+                new THREE.MeshStandardMaterial({ color: 0x228B22 }) // Forest Green
+            );
+            leaves.position.y = 3;
+            leaves.castShadow = true;
+            tree.add(leaves);
+
+            tree.position.set(x, 0, z);
+            scene.add(tree);
+        }
+
+        for (let i = 0; i < 50; i++) {
+            const x = (Math.random() - 0.5) * 450;
+            const z = (Math.random() - 0.5) * 450;
+
+            // Avoid placing trees on the track
+            if (Math.abs(x) < 80 && Math.abs(z) < 140) continue;
+            
+            createTree(x, z);
+        }
+
+
+
+        // Car
+        const car = new THREE.Group();
+        const carMaterial = new THREE.MeshStandardMaterial({ color: 0x77aaff, roughness: 0.3, metalness: 0.5 });
+
+        const carBody = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 4), carMaterial);
+        carBody.position.y = 1;
+        carBody.castShadow = true;
+        car.add(carBody);
+        
+        const carTop = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.8, 2.5), carMaterial);
+        carTop.position.y = 1 + 0.4;
+        carTop.position.z = -0.2;
+        carTop.castShadow = true;
+        car.add(carTop);
+
+        // Wheels
+        const wheelGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.5, 32);
+        const wheelMat = new THREE.MeshStandardMaterial({ color: 0x222222 });
+        const wheelPositions = [
+            new THREE.Vector3(1.2, 0.5, 1.5),
+            new THREE.Vector3(-1.2, 0.5, 1.5),
+            new THREE.Vector3(1.2, 0.5, -1.5),
+            new THREE.Vector3(-1.2, 0.5, -1.5)
+        ];
+
+        wheelPositions.forEach(pos => {
+            const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+            wheel.position.copy(pos);
+            wheel.rotation.z = Math.PI / 2; // Rotate to be upright
+            wheel.castShadow = true;
+            car.add(wheel);
+        });
+
+
+        car.position.set(-50, 0, 50);
+        scene.add(car);
+
+        // Controls
+        const keys = {
+            ArrowUp: false,
+            ArrowDown: false,
+            ArrowLeft: false,
+            ArrowRight: false
+        };
+
+        document.addEventListener('keydown', (event) => {
+            if (keys.hasOwnProperty(event.key)) {
+                keys[event.key] = true;
+            }
+        });
+
+        document.addEventListener('keyup', (event) => {
+            if (keys.hasOwnProperty(event.key)) {
+                keys[event.key] = false;
+            }
+        });
+
+        // Game Loop
+        const carSpeed = 0.5;
+        const turnSpeed = 0.03;
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Car movement
+            if (keys.ArrowUp) {
+                car.position.x += Math.sin(car.rotation.y) * carSpeed;
+                car.position.z += Math.cos(car.rotation.y) * carSpeed;
+            }
+            if (keys.ArrowDown) {
+                car.position.x -= Math.sin(car.rotation.y) * carSpeed * 0.5;
+                car.position.z -= Math.cos(car.rotation.y) * carSpeed * 0.5;
+            }
+            if (keys.ArrowLeft) {
+                car.rotation.y += turnSpeed;
+            }
+            if (keys.ArrowRight) {
+                car.rotation.y -= turnSpeed;
+            }
+
+            // Camera follow
+            const cameraOffset = new THREE.Vector3(0, 5, -10);
+            const cameraPosition = cameraOffset.applyMatrix4(car.matrixWorld);
+            
+            camera.position.lerp(cameraPosition, 0.1);
+            camera.lookAt(car.position.clone().add(new THREE.Vector3(0, 2, 0)));
+
+
+            renderer.render(scene, camera);
+        }
+
+        // Handle window resizing
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+</html>
